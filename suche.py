@@ -1,5 +1,6 @@
 from pdf_lesen import lies_pdf, teile_text
 from embeddings import erstelle_embedding, aehnlichkeit
+from frage import ask
 
 # 1. PDF lesen und aufteilen
 text = lies_pdf("dokumente/75-24-1.de.pdf")
@@ -28,3 +29,22 @@ for wert, abschnitt in paare[:3]:
     print("=" * 60)
     print(f"Ähnlichkeit: {wert:.3f}")
     print(abschnitt)
+
+
+# 6. Die besten 3 Abschnitte zu einem Text verbinden
+beste = [abschnitt for wert, abschnitt in paare[:3]]
+kontext = "\n---\n".join(beste)
+
+# 7. Prompt bauen
+prompt = f"""Beantworte die Frage nur anhand der folgenden Abschnitte.
+Wenn die Antwort nicht darin steht, sag das ehrlich.
+
+Abschnitte:
+{kontext}
+
+Frage: {frage}"""
+
+# 8. Antwort vom Modell holen
+print("=" * 60)
+print("ANTWORT:")
+print(ask("gemma3:12b", prompt))
