@@ -1,5 +1,5 @@
 import requests
-
+import math
 
 def erstelle_embedding(text):
     antwort = requests.post(
@@ -13,7 +13,23 @@ def erstelle_embedding(text):
     return daten["embeddings"][0]
 
 
+def aehnlichkeit(a, b): 
+    const = sum(x * y for x, y in zip(a, b)) 
+    a_norm = math.sqrt(sum(i**2 for i in a))
+    b_norm = math.sqrt(sum(i**2 for i in b))
+
+    return const/(a_norm*b_norm)
+
+
+
 # Test
 vektor = erstelle_embedding("Wie viel verdient eine Lehrperson?")
 print("Länge:", len(vektor))
 print(vektor[:5])
+
+v1 = erstelle_embedding("Wie viel verdient eine Lehrperson?")
+v2 = erstelle_embedding("Lohn einer Lehrerin im Kanton Luzern")
+v3 = erstelle_embedding("Rezept für Schokoladenkuchen")
+
+print("Lehrperson vs. Lohn:", aehnlichkeit(v1, v2))
+print("Lehrperson vs. Kuchen:", aehnlichkeit(v1, v3))
