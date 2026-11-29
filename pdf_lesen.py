@@ -14,11 +14,13 @@ def teile_text(text, groesse, ueberlappung):
         abschnitte.append(text[i:i + groesse])
     return abschnitte
 
-text = lies_pdf("dokumente/75-24-1.de.pdf")
-print("Anzahl Zeichen:", len(text))
 
-abschnitte = teile_text(text, 1000, 200)
-print("Anzahl Abschnitte:", len(abschnitte))
-print(abschnitte[0])
-print("-----")
-print(abschnitte[1])
+if __name__ == "__main__":
+    text = lies_pdf("dokumente/75-24-1.de.pdf")
+    print("Anzahl Zeichen:", len(text))
+
+    abschnitte = teile_text(text, 1000, 200)
+    print("Anzahl Abschnitte:", len(abschnitte))
+    print(abschnitte[0])
+    print("-----")
+    print(abschnitte[1])

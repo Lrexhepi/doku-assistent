@@ -22,14 +22,16 @@ def aehnlichkeit(a, b):
 
 
 
-# Test
-vektor = erstelle_embedding("Wie viel verdient eine Lehrperson?")
-print("Länge:", len(vektor))
-print(vektor[:5])
 
-v1 = erstelle_embedding("Wie viel verdient eine Lehrperson?")
-v2 = erstelle_embedding("Lohn einer Lehrerin im Kanton Luzern")
-v3 = erstelle_embedding("Rezept für Schokoladenkuchen")
 
-print("Lehrperson vs. Lohn:", aehnlichkeit(v1, v2))
-print("Lehrperson vs. Kuchen:", aehnlichkeit(v1, v3))
+if __name__ == "__main__":
+    vektor = erstelle_embedding("Wie viel verdient eine Lehrperson?")
+    print("Länge:", len(vektor))
+    print(vektor[:5])
+
+    v1 = erstelle_embedding("Wie viel verdient eine Lehrperson?")
+    v2 = erstelle_embedding("Lohn einer Lehrerin im Kanton Luzern")
+    v3 = erstelle_embedding("Rezept für Schokoladenkuchen")
+
+    print("Lehrperson vs. Lohn:", aehnlichkeit(v1, v2))
+    print("Lehrperson vs. Kuchen:", aehnlichkeit(v1, v3))
