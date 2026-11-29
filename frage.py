@@ -2,15 +2,15 @@
 import requests
 
 
-
 def get_models():
     antwort = requests.get("http://localhost:11434/api/tags")
     daten = antwort.json()
     namen = []
     for modell in daten["models"]:
-        namen.append(modell["name"])
+        name = modell["name"]
+        if "bge" not in name:
+            namen.append(name)
     return namen
-
 print(get_models())
 
 
