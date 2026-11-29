@@ -48,5 +48,11 @@ while True:
 auswahl = modelle[eingabe - 1]
 print("Verwendetes Modell:", auswahl)
 
-frage = input("Was ist deine Frage? ")
-print(ask(auswahl, frage))
+Exit = True 
+while Exit == True: 
+    frage = input("Was ist deine Frage? ")
+    print(ask(auswahl, frage))
+
+    if frage == "exit": 
+        break
+
