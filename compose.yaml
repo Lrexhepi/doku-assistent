@@ -1,0 +1,14 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: doku
+      POSTGRES_PASSWORD: doku
+      POSTGRES_DB: doku
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdaten:/var/lib/postgresql/data
+
+volumes:
+  dbdaten:
