@@ -5,7 +5,7 @@ import streamlit as st
 
 from embeddings import erstelle_embedding
 from frage import ask
-from einlesen import erstelle_tabelle, ist_eingelesen, speichere_pdf
+from einlesen import erstelle_tabelle, ist_eingelesen, speichere_pdf, loesche_dokument
 
 DB_URL = "postgresql://doku:doku@localhost:5432/doku"
 MODELL = "gemma4:26b"
@@ -100,7 +100,15 @@ with st.sidebar:
 
     st.subheader("In der Datenbank")
     for datei, anzahl in liste_dokumente():
-        st.write(f"• {datei} ({anzahl})")
+        spalte_name, spalte_knopf = st.columns([4, 1])
+        spalte_name.write(f"{datei} ({anzahl})")
+
+        if spalte_knopf.button("🗑️", key=f"loeschen_{datei}", help="Dokument löschen"):
+            loesche_dokument(verbinde(), datei)
+            pfad = os.path.join(ORDNER, os.path.basename(datei))
+            if os.path.exists(pfad):
+                os.remove(pfad)
+            st.rerun()
 
 # ---------- Chat ----------
 

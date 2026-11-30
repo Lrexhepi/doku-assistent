@@ -49,6 +49,11 @@ def speichere_pdf(verbindung, dateiname, pfad):
     return anzahl
 
 
+def loesche_dokument(verbindung, dateiname):
+    with verbindung.cursor() as cursor:
+        cursor.execute("DELETE FROM abschnitte WHERE datei = %s", (dateiname,))
+        return cursor.rowcount
+
 if __name__ == "__main__":
     verbindung = psycopg.connect(DB_URL, autocommit=True)
     erstelle_tabelle(verbindung)
