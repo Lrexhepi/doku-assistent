@@ -1,18 +1,24 @@
+import os
+
 import psycopg
 import streamlit as st
 
 from embeddings import erstelle_embedding
 from frage import ask
+from einlesen import erstelle_tabelle, ist_eingelesen, speichere_pdf
 
 DB_URL = "postgresql://doku:doku@localhost:5432/doku"
 MODELL = "gemma4:26b"
 ANZAHL_TREFFER = 8
-VERLAUF_LAENGE = 6  # wie viele frühere Nachrichten das Modell mitbekommt
+VERLAUF_LAENGE = 6
+ORDNER = "dokumente"
 
 
 @st.cache_resource
 def verbinde():
-    return psycopg.connect(DB_URL, autocommit=True)
+    verbindung = psycopg.connect(DB_URL, autocommit=True)
+    erstelle_tabelle(verbindung)
+    return verbindung
 
 
 def suche(text):
@@ -27,6 +33,12 @@ def suche(text):
             """,
             (vektor, vektor, ANZAHL_TREFFER),
         )
+        return cursor.fetchall()
+
+
+def liste_dokumente():
+    with verbinde().cursor() as cursor:
+        cursor.execute("SELECT datei, COUNT(*) FROM abschnitte GROUP BY datei ORDER BY datei")
         return cursor.fetchall()
 
 
@@ -60,10 +72,41 @@ Aktuelle Frage: {frage}"""
 st.set_page_config(page_title="Doku-Assistent", page_icon="📄")
 st.title("📄 Doku-Assistent")
 
+# ---------- Seitenleiste: Dokumente ----------
+
+with st.sidebar:
+    st.header("📂 Dokumente")
+
+    hochgeladen = st.file_uploader(
+        "PDFs hinzufügen", type="pdf", accept_multiple_files=True
+    )
+
+    if hochgeladen and st.button("Einlesen"):
+        os.makedirs(ORDNER, exist_ok=True)
+        for datei in hochgeladen:
+            name = os.path.basename(datei.name)
+
+            if ist_eingelesen(verbinde(), name):
+                st.info(f"{name} ist schon vorhanden.")
+                continue
+
+            pfad = os.path.join(ORDNER, name)
+            with open(pfad, "wb") as f:
+                f.write(datei.getbuffer())
+
+            with st.spinner(f"{name} wird eingelesen ..."):
+                anzahl = speichere_pdf(verbinde(), name, pfad)
+            st.success(f"{name}: {anzahl} Abschnitte gespeichert")
+
+    st.subheader("In der Datenbank")
+    for datei, anzahl in liste_dokumente():
+        st.write(f"• {datei} ({anzahl})")
+
+# ---------- Chat ----------
+
 if "nachrichten" not in st.session_state:
     st.session_state.nachrichten = []
 
-# Bisherige Nachrichten anzeigen
 for n in st.session_state.nachrichten:
     with st.chat_message(n["rolle"]):
         st.markdown(n["text"])
@@ -72,7 +115,6 @@ for n in st.session_state.nachrichten:
                 for q in n["quellen"]:
                     st.write(q)
 
-# Neue Frage
 frage = st.chat_input("Frag etwas zu deinen Dokumenten")
 
 if frage:
@@ -81,7 +123,6 @@ if frage:
     with st.chat_message("user"):
         st.markdown(frage)
 
-    # Für die Suche die vorherige Frage mitnehmen, damit Nachfragen funktionieren
     fruehere_fragen = [n["text"] for n in verlauf if n["rolle"] == "user"]
     suchtext = fruehere_fragen[-1] + " " + frage if fruehere_fragen else frage
 
