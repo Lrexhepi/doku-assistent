@@ -13,6 +13,19 @@ def erstelle_embedding(text):
     return daten["embeddings"][0]
 
 
+def erstelle_embeddings(texte):
+    """Erstellt Embeddings für viele Texte mit einem einzigen Request."""
+    antwort = requests.post(
+        "http://localhost:11434/api/embed",
+        json={
+            "model": "bge-m3",
+            "input": texte,
+        },
+    )
+    daten = antwort.json()
+    return daten["embeddings"]
+
+
 def aehnlichkeit(a, b): 
     const = sum(x * y for x, y in zip(a, b)) 
     a_norm = math.sqrt(sum(i**2 for i in a))

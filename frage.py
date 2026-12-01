@@ -1,4 +1,6 @@
 # This is the beginning of this script 
+import json
+
 import requests
 
 
@@ -11,7 +13,6 @@ def get_models():
         if "bge" not in name:
             namen.append(name)
     return namen
-print(get_models())
 
 
 
@@ -26,6 +27,22 @@ def ask(model, frage):
     )
     daten = antwort.json()
     return daten["response"]
+
+
+def ask_stream(model, frage):
+    """Liefert die Antwort Stück für Stück, sobald das Modell sie erzeugt."""
+    with requests.post(
+        "http://localhost:11434/api/generate",
+        json={"model": model, "prompt": frage, "stream": True},
+        stream=True,
+    ) as antwort:
+        for zeile in antwort.iter_lines():
+            if not zeile:
+                continue
+            daten = json.loads(zeile)
+            yield daten.get("response", "")
+            if daten.get("done"):
+                break
 
 if __name__ == "__main__":
     modelle = get_models()
