@@ -3,9 +3,11 @@ import sys
 import time
 import threading
 
+import requests
+
 from pdf_lesen import lies_pdf, teile_text
 from embeddings import erstelle_embedding, erstelle_embeddings, aehnlichkeit
-from frage import ask_stream
+from frage import ask_stream, ollama_erreichbar
 
 
 def with_spinner(fn, *args, **kwargs):
@@ -48,15 +50,38 @@ def waehle_aus(liste, frage_text):
         print(f"Bitte eine Zahl von 1 bis {len(liste)} eingeben.")
 
 
+# Fehler, bei denen Ollama nicht oder falsch antwortet
+OLLAMA_FEHLER = (requests.exceptions.RequestException, RuntimeError)
+
+# 0. Prüfen, ob Ollama läuft
+if not ollama_erreichbar():
+    print("Ollama ist nicht erreichbar. Starte Ollama und versuche es nochmal.")
+    sys.exit(1)
+
 # 1. Dokument auswählen, lesen und aufteilen
-pdfs = sorted([datei for datei in os.listdir("dokumente") if datei.endswith(".pdf")])
+if not os.path.isdir("dokumente"):
+    print('Der Ordner "dokumente" fehlt. Lege ihn an und kopiere PDFs hinein.')
+    sys.exit(1)
+pdfs = sorted([datei for datei in os.listdir("dokumente") if datei.lower().endswith(".pdf")])
+if not pdfs:
+    print('Im Ordner "dokumente" liegen keine PDFs.')
+    sys.exit(1)
+
 auswahl = waehle_aus(pdfs, "Welches Dokument? ")
 text = lies_pdf("dokumente/" + auswahl)
+if not text.strip():
+    print(f'In "{auswahl}" wurde kein Text gefunden.')
+    print("Wahrscheinlich ist es ein gescanntes PDF (nur Bilder). Dafür bräuchte es OCR.")
+    sys.exit(1)
 abschnitte = teile_text(text, 1000, 200)
 
 # 2. Embeddings für alle Abschnitte in einem einzigen Request erstellen
 print(f"Erstelle Embeddings für {len(abschnitte)} Abschnitte ...")
-vektoren = with_spinner(erstelle_embeddings, abschnitte)
+try:
+    vektoren = with_spinner(erstelle_embeddings, abschnitte)
+except OLLAMA_FEHLER as fehler:
+    print(f"Embeddings konnten nicht erstellt werden: {fehler}")
+    sys.exit(1)
 print("Fertig.")
 
 # Ab hier beliebig viele Fragen stellen, bis "exit" eingegeben wird
@@ -68,7 +93,11 @@ while True:
         break
     if not frage:
         continue
-    frage_vektor = erstelle_embedding(frage)
+    try:
+        frage_vektor = erstelle_embedding(frage)
+    except OLLAMA_FEHLER as fehler:
+        print(f"Fehler bei Ollama: {fehler}")
+        continue
 
     # 4. Ähnlichkeit jedes Abschnitts zur Frage berechnen
     paare = []
@@ -101,9 +130,12 @@ Frage: {frage}"""
     # 8. Antwort Wort für Wort ausgeben (Spinner nur bis das erste Stück kommt)
     print("=" * 60)
     print("ANTWORT:")
-    teile = ask_stream("gemma3:12b", prompt)
-    erstes = with_spinner(next, teile, "")
-    print(erstes, end="", flush=True)
-    for teil in teile:
-        print(teil, end="", flush=True)
-    print()
+    try:
+        teile = ask_stream("gemma3:12b", prompt)
+        erstes = with_spinner(next, teile, "")
+        print(erstes, end="", flush=True)
+        for teil in teile:
+            print(teil, end="", flush=True)
+        print()
+    except OLLAMA_FEHLER as fehler:
+        print(f"\nFehler bei Ollama: {fehler}")
