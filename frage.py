@@ -3,9 +3,28 @@ import json
 
 import requests
 
+# (Verbindungsaufbau, Warten auf Antwort) in Sekunden
+TIMEOUT = (5, 600)
+
+
+def _pruefe(daten):
+    """Ollama meldet Fehler (z.B. Modell nicht installiert) im Feld "error"."""
+    if "error" in daten:
+        raise RuntimeError(f"Ollama-Fehler: {daten['error']}")
+    return daten
+
+
+def ollama_erreichbar():
+    """True, wenn Ollama läuft und antwortet."""
+    try:
+        requests.get("http://localhost:11434/api/tags", timeout=3)
+        return True
+    except requests.exceptions.RequestException:
+        return False
+
 
 def get_models():
-    antwort = requests.get("http://localhost:11434/api/tags")
+    antwort = requests.get("http://localhost:11434/api/tags", timeout=TIMEOUT)
     daten = antwort.json()
     namen = []
     for modell in daten["models"]:
@@ -24,8 +43,9 @@ def ask(model, frage):
             "prompt": frage,    # die Frage
             "stream": False,    # ganze Antwort auf einmal statt Wort für Wort
         },
+        timeout=TIMEOUT,
     )
-    daten = antwort.json()
+    daten = _pruefe(antwort.json())
     return daten["response"]
 
 
@@ -35,11 +55,12 @@ def ask_stream(model, frage):
         "http://localhost:11434/api/generate",
         json={"model": model, "prompt": frage, "stream": True},
         stream=True,
+        timeout=TIMEOUT,
     ) as antwort:
         for zeile in antwort.iter_lines():
             if not zeile:
                 continue
-            daten = json.loads(zeile)
+            daten = _pruefe(json.loads(zeile))
             yield daten.get("response", "")
             if daten.get("done"):
                 break
