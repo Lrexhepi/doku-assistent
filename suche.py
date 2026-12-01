@@ -1,8 +1,36 @@
 import os
+import sys
+import time
+import threading
 
 from pdf_lesen import lies_pdf, teile_text
-from embeddings import erstelle_embedding, aehnlichkeit
-from frage import ask
+from embeddings import erstelle_embedding, erstelle_embeddings, aehnlichkeit
+from frage import ask_stream
+
+
+def with_spinner(fn, *args, **kwargs):
+    stop = threading.Event()
+
+    def spinner():
+        zeichen = "|/-\\"
+        i = 0
+        start = time.time()
+        while not stop.is_set():
+            sek = time.time() - start
+            sys.stdout.write(f"\rDenkt nach {zeichen[i % 4]} ({sek:.0f}s)")
+            sys.stdout.flush()
+            i += 1
+            time.sleep(0.1)
+
+    t = threading.Thread(target=spinner, daemon=True)
+    t.start()
+    try:
+        return fn(*args, **kwargs)
+    finally:
+        stop.set()
+        t.join()
+        sys.stdout.write("\r" + " " * 40 + "\r")
+        sys.stdout.flush()
 
 
 def waehle_aus(liste, frage_text):
@@ -26,44 +54,56 @@ auswahl = waehle_aus(pdfs, "Welches Dokument? ")
 text = lies_pdf("dokumente/" + auswahl)
 abschnitte = teile_text(text, 1000, 200)
 
-# 2. Für jeden Abschnitt ein Embedding erstellen
+# 2. Embeddings für alle Abschnitte in einem einzigen Request erstellen
 print(f"Erstelle Embeddings für {len(abschnitte)} Abschnitte ...")
-vektoren = []
-for abschnitt in abschnitte:
-    vektoren.append(erstelle_embedding(abschnitt))
+vektoren = with_spinner(erstelle_embeddings, abschnitte)
 print("Fertig.")
 
-# 3. Frage einlesen und umwandeln
-frage = input("Was willst du wissen? ")
-frage_vektor = erstelle_embedding(frage)
+# Ab hier beliebig viele Fragen stellen, bis "exit" eingegeben wird
+while True:
+    # 3. Frage einlesen und umwandeln
+    print()
+    frage = input("Was willst du wissen? (exit zum Beenden) ").strip()
+    if frage.lower() == "exit":
+        break
+    if not frage:
+        continue
+    frage_vektor = erstelle_embedding(frage)
 
-# 4. Ähnlichkeit jedes Abschnitts zur Frage berechnen
-paare = []
-for abschnitt, vektor in zip(abschnitte, vektoren):
-    wert = aehnlichkeit(frage_vektor, vektor)
-    paare.append((wert, abschnitt))
+    # 4. Ähnlichkeit jedes Abschnitts zur Frage berechnen
+    paare = []
+    for abschnitt, vektor in zip(abschnitte, vektoren):
+        wert = aehnlichkeit(frage_vektor, vektor)
+        paare.append((wert, abschnitt))
 
-# 5. Nach Ähnlichkeit sortieren und die besten 3 ausgeben
-paare = sorted(paare, reverse=True)
-for wert, abschnitt in paare[:3]:
-    print("=" * 60)
-    print(f"Ähnlichkeit: {wert:.3f}")
-    print(abschnitt)
+    # 5. Nach Ähnlichkeit sortieren und die besten 3 ausgeben
+    paare = sorted(paare, reverse=True)
+    for wert, abschnitt in paare[:3]:
+        print("=" * 60)
+        print(f"Ähnlichkeit: {wert:.3f}")
+        print(abschnitt)
 
-# 6. Die besten 3 Abschnitte zu einem Text verbinden
-beste = [abschnitt for wert, abschnitt in paare[:3]]
-kontext = "\n---\n".join(beste)
+    # 6. Die besten 3 Abschnitte zu einem Text verbinden
+    beste = [abschnitt for wert, abschnitt in paare[:3]]
+    kontext = "\n---\n".join(beste)
 
-# 7. Prompt bauen
-prompt = f"""Beantworte die Frage nur anhand der folgenden Abschnitte.
-Wenn die Antwort nicht darin steht, sag das ehrlich.
+    # 7. Prompt bauen
+    prompt = f"""Beantworte die Frage in erster Linie anhand der folgenden Abschnitte.
+Wenn etwas nicht in den Abschnitten steht, darfst du dein allgemeines Wissen verwenden.
+Kennzeichne dann aber klar, welche Aussagen aus den Abschnitten stammen
+und welche aus deinem allgemeinen Wissen (diese können ungenau sein).
 
 Abschnitte:
 {kontext}
 
 Frage: {frage}"""
 
-# 8. Antwort vom Modell holen
-print("=" * 60)
-print("ANTWORT:")
-print(ask("gemma3:12b", prompt))
+    # 8. Antwort Wort für Wort ausgeben (Spinner nur bis das erste Stück kommt)
+    print("=" * 60)
+    print("ANTWORT:")
+    teile = ask_stream("gemma3:12b", prompt)
+    erstes = with_spinner(next, teile, "")
+    print(erstes, end="", flush=True)
+    for teil in teile:
+        print(teil, end="", flush=True)
+    print()
